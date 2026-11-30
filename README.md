@@ -28,7 +28,7 @@ Applicazione Android nativa bilingue (IT/EN) per i visitatori della manifestazio
 ## Comandi Principali
 
 ```bash
-./gradlew :app:openApiGenerateEvents :app:openApiGenerateStands # Rigenera client OpenAPI
+./gradlew :app:openApiGenerateEvents :app:openApiGenerateStands :app:openApiGenerateAuth # Rigenera client OpenAPI
 ./gradlew testDebugUnitTest                                     # Esecuzione unit test
 ./gradlew assembleDebug                                         # Build APK debug
 ./gradlew adbReverse                                            # Port forwarding loopback emulatore -> porta 8080 host

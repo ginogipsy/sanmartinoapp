@@ -72,7 +72,7 @@ android {
 // mantenuta separatamente via `preBuild.dependsOn(...)` piu' sotto.
 androidComponents {
     onVariants { variant ->
-        listOf("events", "stands").forEach { name ->
+        listOf("events", "stands", "auth").forEach { name ->
             val generatedDir = layout.buildDirectory
                 .dir("generated/openapi/$name/src/main/kotlin")
                 .get()
@@ -102,7 +102,7 @@ val syncOpenApiSpecs = tasks.register<Copy>("syncOpenApiSpecs") {
     description = "Copia gli OpenAPI specs dal repo backend nella cartella locale del client."
     group = "openapi tools"
     from(backendSpecsSource) {
-        include("events-api.yaml", "stands-api.yaml")
+        include("events-api.yaml", "stands-api.yaml", "auth-api.yaml")
     }
     into(backendApiDir)
     doFirst {
@@ -163,8 +163,21 @@ val openApiGenerateStands = tasks.register<GenerateTask>("openApiGenerateStands"
     packageName.set("com.ginogipsy.sanmartinoapp.network.generated.stands")
 }
 
+val openApiGenerateAuth = tasks.register<GenerateTask>("openApiGenerateAuth") {
+    group = "openapi tools"
+    description = "Genera il client Kotlin per le API di autenticazione (/v1/auth)."
+    commonKotlinClientConfig()
+
+    inputSpec.set(backendApiDir.map { layout.projectDirectory.file("$it/auth-api.yaml") })
+
+    outputDir.set(layout.buildDirectory.dir("generated/openapi/auth"))
+    apiPackage.set("com.ginogipsy.sanmartinoapp.network.generated.auth.api")
+    modelPackage.set("com.ginogipsy.sanmartinoapp.network.generated.auth.model")
+    packageName.set("com.ginogipsy.sanmartinoapp.network.generated.auth")
+}
+
 tasks.named("preBuild") {
-    dependsOn(openApiGenerateEvents, openApiGenerateStands, "adbReverse")
+    dependsOn(openApiGenerateEvents, openApiGenerateStands, openApiGenerateAuth, "adbReverse")
 }
 
 dependencies {

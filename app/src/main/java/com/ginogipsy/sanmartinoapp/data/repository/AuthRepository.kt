@@ -5,16 +5,21 @@ import android.content.SharedPreferences
 import android.util.Base64
 import com.ginogipsy.sanmartinoapp.data.model.AuthUser
 import com.ginogipsy.sanmartinoapp.network.NetworkResult
-import com.ginogipsy.sanmartinoapp.network.auth.AuthApi
-import com.ginogipsy.sanmartinoapp.network.auth.LoginRequestDto
-import com.ginogipsy.sanmartinoapp.network.auth.LoginResponseDto
-import com.ginogipsy.sanmartinoapp.network.auth.RegisterRequestDto
 import com.ginogipsy.sanmartinoapp.network.auth.TokenProvider
+import com.ginogipsy.sanmartinoapp.network.generated.auth.api.AuthApi
+import com.ginogipsy.sanmartinoapp.network.generated.auth.model.LoginRequestDto
+import com.ginogipsy.sanmartinoapp.network.generated.auth.model.RefreshTokenRequestDto
+import com.ginogipsy.sanmartinoapp.network.generated.auth.model.RegisterRequestDto
+import com.ginogipsy.sanmartinoapp.network.generated.auth.model.TokenResponseDto
 import com.ginogipsy.sanmartinoapp.network.map
 import com.ginogipsy.sanmartinoapp.network.safeApiCall
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 interface AuthRepository : TokenProvider {
@@ -31,6 +36,8 @@ interface AuthRepository : TokenProvider {
         lastName: String? = null,
     ): NetworkResult<AuthUser>
 
+    suspend fun refreshSession(): NetworkResult<AuthUser>
+
     fun logout()
 }
 
@@ -41,6 +48,7 @@ class DefaultAuthRepository(
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
     private var cachedToken: String? = prefs.getString(KEY_ACCESS_TOKEN, null)
@@ -89,7 +97,32 @@ class DefaultAuthRepository(
         }
     }
 
+    override suspend fun refreshSession(): NetworkResult<AuthUser> {
+        val storedRefresh = prefs.getString(KEY_REFRESH_TOKEN, null)
+        if (storedRefresh.isNullOrBlank()) {
+            return NetworkResult.Error.Http(
+                code = 401,
+                body = null,
+                message = "Sessione scaduta. Effettua nuovamente l'accesso.",
+            )
+        }
+        val fallbackUsername = prefs.getString(KEY_USERNAME, "Utente") ?: "Utente"
+        val fallbackEmail = prefs.getString(KEY_EMAIL, "") ?: ""
+        val result = safeApiCall {
+            authApiProvider().refreshToken(RefreshTokenRequestDto(refreshToken = storedRefresh))
+        }
+        return result.map { dto ->
+            persistSession(dto, fallbackUsername = fallbackUsername, fallbackEmail = fallbackEmail)
+        }
+    }
+
     override fun logout() {
+        val tokenToRevoke = cachedToken
+        if (!tokenToRevoke.isNullOrBlank()) {
+            backgroundScope.launch {
+                runCatching { authApiProvider().logoutCurrentUser() }
+            }
+        }
         cachedToken = null
         prefs.edit()
             .remove(KEY_ACCESS_TOKEN)
@@ -103,7 +136,7 @@ class DefaultAuthRepository(
     }
 
     private fun persistSession(
-        dto: LoginResponseDto,
+        dto: TokenResponseDto,
         fallbackUsername: String,
         fallbackEmail: String = "",
     ): AuthUser {

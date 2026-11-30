@@ -41,7 +41,10 @@ private fun extractServerErrorMessage(body: String?, code: Int): String {
     if (!body.isNullOrBlank()) {
         runCatching {
             val json = JSONObject(body)
-            val msg = json.optString("message").ifBlank { json.optString("error") }
+            val msg = json.optString("detail")
+                .ifBlank { json.optString("message") }
+                .ifBlank { json.optString("title") }
+                .ifBlank { json.optString("error") }
             if (msg.isNotBlank()) return msg
         }
     }

@@ -12,7 +12,7 @@ import com.ginogipsy.sanmartinoapp.data.repository.OfflineFirstStandRepository
 import com.ginogipsy.sanmartinoapp.data.repository.RemoteEventRepository
 import com.ginogipsy.sanmartinoapp.data.repository.StandRepository
 import com.ginogipsy.sanmartinoapp.network.HttpClient
-import com.ginogipsy.sanmartinoapp.network.auth.AuthApi
+import com.ginogipsy.sanmartinoapp.network.generated.auth.api.AuthApi
 import com.ginogipsy.sanmartinoapp.network.generated.events.api.EventsApi
 import com.ginogipsy.sanmartinoapp.network.generated.stands.api.AnalyticsApi
 import com.ginogipsy.sanmartinoapp.network.generated.stands.api.FavoritesApi
